@@ -1,0 +1,60 @@
+// prisma/schema.prisma
+
+generator client {
+  provider        = "prisma-client-js"
+  // Importante: Habilitamos los adaptadores para que funcione con la config nueva de Prisma 7
+  previewFeatures = ["driverAdapters"]
+}
+
+datasource db {
+  provider = "sqlite"
+  // NOTA: No ponemos 'url' aquí porque ya la definiste en prisma.config.ts
+}
+
+// --- TUS MODELOS DE DATOS ---
+
+// PASO 1: Ingesta (Trends escaneados desde TikTok)
+model Trend {
+  id             String   @id @default(uuid())
+  tiktokId       String   @unique
+  author         String
+  description    String
+  playCount      Int      @default(0) // Vistas detectadas
+  scrapedAt      DateTime @default(now())
+  
+  // Datos ricos obtenidos del scraper
+  screenshotPath String?  // Ruta de la imagen local para mostrar en la web
+  
+  // Relación con el Plan de Grabación (Paso 2)
+  project        Project?
+}
+
+// PASO 2 y 3: Planificación (Generado por IA)
+model Project {
+  id         String   @id @default(uuid())
+  name       String
+  status     String   @default("DRAFT") // DRAFT, SCRIPTED, FILMED, READY
+  createdAt  DateTime @default(now())
+  
+  // Relación con el Trend original
+  trendId    String   @unique
+  trend      Trend    @relation(fields: [trendId], references: [id])
+
+  // El plan generado por IA
+  aiAnalysis String?  // El texto crudo de la IA sobre "por qué es viral"
+  scripts    Script[] // Lista de pasos/clips
+}
+
+// PASO 4: Guiones y Pasos de Grabación
+model Script {
+  id          String  @id @default(uuid())
+  projectId   String
+  project     Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  
+  order       Int     // Paso 1, 2, 3...
+  sceneType   String  // "Gancho Visual", "Cuerpo", "CTA"
+  description String  // "Grábate mirando a cámara 3 segs"
+  cameraAngle String? // "Selfie", "Trípode lejos"
+  audioCues   String? // "Sincronizar con el beat drop"
+  isFilmed    Boolean @default(false)
+}
